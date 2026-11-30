@@ -10,6 +10,9 @@ entries:
       username: "petra"
       name: "Petra Admin"
       email: "petra@beutra.fr"
+      # From Proton Pass (item authentik-petra) through the authentik-secrets Secret.
+      # Blueprints are re-applied periodically: change it in Proton Pass, not in the UI.
+      password: !Env PETRA_PASSWORD
       is_active: true
       groups:
         - !Find [authentik_core.group, [name, "admin"]]
