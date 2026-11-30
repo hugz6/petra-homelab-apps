@@ -9,7 +9,8 @@ entries:
     attrs:
       name: "homelab-outpost"
       type: "proxy"
-      service_connection: null
+      # Lets authentik deploy and update the outpost itself (Deployment, Service).
+      service_connection: !Find [authentik_outposts.kubernetesserviceconnection, [name, "Local Kubernetes Cluster"]]
       # Every homelab proxy provider can be listed here.
       # Each reference must match a provider that actually exists:
       # an unresolved !Find returns null and empties the whole list.
