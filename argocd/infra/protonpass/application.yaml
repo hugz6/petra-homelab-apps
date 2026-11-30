@@ -14,7 +14,7 @@ spec:
   source:
     repoURL: ghcr.io/hugz6/charts
     chart: protonpass-server
-    targetRevision: 0.2.0
+    targetRevision: 0.3.1
     helm:
       releaseName: protonpass
   destination:
