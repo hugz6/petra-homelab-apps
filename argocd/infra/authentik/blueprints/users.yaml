@@ -12,6 +12,9 @@ entries:
       email: "petra@beutra.fr"
       # From Proton Pass (item authentik-petra) through the authentik-secrets Secret.
       # Blueprints are re-applied periodically: change it in Proton Pass, not in the UI.
+      # The file content does not change with the value, so after a change in Proton
+      # Pass restart authentik-worker, then force the blueprint:
+      #   kubectl -n authentik exec deploy/authentik-worker -- ak apply_blueprint mounted/cm-authentik-blueprints-users/users.yaml
       password: !Env PETRA_PASSWORD
       is_active: true
       groups:
