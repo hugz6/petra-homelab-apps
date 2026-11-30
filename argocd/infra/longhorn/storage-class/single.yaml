@@ -1,12 +1,21 @@
 ---
+# One replica, kept on the node that runs the pod. For workloads that replicate
+# themselves (CNPG Postgres): each instance keeps its data on its own node instead
+# of wherever Longhorn put it. Longhorn sets the PV node affinity, so the pod always
+# comes back on that node; WaitForFirstConsumer lets the scheduler pick the node first.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
   name: longhorn-single
+  annotations:
+    # Parameters of a StorageClass are immutable: replace it on change. Existing
+    # volumes keep the settings they were created with.
+    argocd.argoproj.io/sync-options: Replace=true
 provisioner: driver.longhorn.io
 parameters:
   numberOfReplicas: "1"
+  dataLocality: "strict-local"
   staleReplicaTimeout: "30"
 reclaimPolicy: Delete
 allowVolumeExpansion: true
-volumeBindingMode: Immediate
+volumeBindingMode: WaitForFirstConsumer
