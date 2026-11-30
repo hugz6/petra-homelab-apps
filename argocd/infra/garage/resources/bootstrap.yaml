@@ -65,6 +65,10 @@ data:
     ensure_key "$RUNNER_KEY_ID" "$RUNNER_SECRET" gitlab-runner
     ensure_bucket gitlab-runner-cache "$RUNNER_KEY_ID"
 
+    # CNPG barman-cloud backups (base backups + WAL archive) of authentik-pg.
+    ensure_key "$AUTHENTIK_PG_KEY_ID" "$AUTHENTIK_PG_SECRET" authentik-pg
+    ensure_bucket authentik-pg-backups "$AUTHENTIK_PG_KEY_ID"
+
     echo "done"
 ---
 apiVersion: batch/v1

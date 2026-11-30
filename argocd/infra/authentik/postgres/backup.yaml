@@ -1,0 +1,63 @@
+# Continuous backup of authentik-pg to Garage (CNPG barman-cloud plugin): WAL archived
+# as it is written, plus a base backup every night, kept 14 days. Users live only in
+# this database (not in blueprints), so this is what restores them.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: authentik-pg-backup-s3
+  namespace: authentik
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: protonpass
+  target:
+    name: authentik-pg-backup-s3
+    template:
+      engineVersion: v2
+      data:
+        ACCESS_KEY_ID: "{{ .keyId }}"
+        ACCESS_SECRET_KEY: "{{ .secret }}"
+        # Garage checks the region in request signatures.
+        REGION: garage
+  data:
+    - secretKey: keyId
+      remoteRef: {key: k8s/garage-authentik-pg, property: access-key-id}
+    - secretKey: secret
+      remoteRef: {key: k8s/garage-authentik-pg, property: secret-access-key}
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: authentik-pg-backup
+  namespace: authentik
+spec:
+  retentionPolicy: "14d"
+  configuration:
+    destinationPath: s3://authentik-pg-backups/
+    endpointURL: http://garage.garage.svc.cluster.local:3900
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId: {name: authentik-pg-backup-s3, key: ACCESS_KEY_ID}
+      secretAccessKey: {name: authentik-pg-backup-s3, key: ACCESS_SECRET_KEY}
+      region: {name: authentik-pg-backup-s3, key: REGION}
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: authentik-pg-nightly
+  namespace: authentik
+spec:
+  schedule: "0 0 3 * * *"
+  # Take the first base backup right away instead of waiting for the night.
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: authentik-pg
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
