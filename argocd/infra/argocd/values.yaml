@@ -52,3 +52,6 @@ configs:
  
   params:
     server.insecure: "true"
+    # Diff through the API server instead of ArgoCD's built-in schema, which lags
+    # behind Kubernetes (e.g. `.status.terminatingReplicas: field not declared in schema`).
+    controller.diff.server.side: "true"
