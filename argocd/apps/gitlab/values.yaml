@@ -60,6 +60,8 @@ global:
     enabled: false
 
   appConfig:
+    enableUsagePing: false
+    enableSeatLink: false
     # Consolidated object storage: one connection for every bucket below.
     object_store:
       enabled: true
