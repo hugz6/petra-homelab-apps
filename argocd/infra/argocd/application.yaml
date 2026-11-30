@@ -34,7 +34,10 @@ spec:
       prune: true
       selfHeal: true
     retry:
-      limit: 3
+      limit: 10
       backoff:
-        duration: 5s
-        maxDuration: 3m
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+    syncOptions:
+      - SkipDryRunOnMissingResource=true # on a fresh cluster, CRDs from other apps (ServiceMonitor, Certificate...) may not exist yet

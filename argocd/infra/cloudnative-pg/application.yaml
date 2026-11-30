@@ -16,15 +16,20 @@ spec:
       valuesObject:
         monitoring:
           podMonitorEnabled: true
-
   destination:
     server: https://kubernetes.default.svc
     namespace: cnpg-system
-
   syncPolicy:
     automated:
-      prune: true 
+      prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true # on a fresh cluster, CRDs from other apps (ServiceMonitor, Certificate...) may not exist yet
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

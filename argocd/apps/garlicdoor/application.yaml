@@ -19,14 +19,19 @@ spec:
     - repoURL: https://github.com/hugz6/petra-homelab-apps.git
       targetRevision: main
       path: argocd/apps/garlicdoor/ingress
-
   destination:
     server: https://kubernetes.default.svc
     namespace: garlicdoor
-
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true # on a fresh cluster, CRDs from other apps (ServiceMonitor, Certificate...) may not exist yet
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

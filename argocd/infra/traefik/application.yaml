@@ -20,7 +20,6 @@ spec:
         globalArguments:
           - "--global.checknewversion"
           - "--global.sendanonymoususage=false"
-        
         # Additional arguments for Traefik
         additionalArguments:
           - "--log.level=INFO"
@@ -32,19 +31,16 @@ spec:
           - "--providers.kubernetesingress"
           - "--providers.kubernetesingress.ingressclass=traefik"
           - "--providers.kubernetesingress.ingressendpoint.ip=127.0.0.1" # Fix ingress always in progressing
-
         # Deployment configuration
         deployment:
           enabled: true
           kind: Deployment
           replicas: 1
-
         # Service configuration
         service:
           enabled: true
           type: ClusterIP
           annotations: {}
-
         # Ports configuration
         ports:
           web:
@@ -83,18 +79,15 @@ spec:
               default: false
             exposedPort: 9100
             protocol: TCP
-        
         # IngressClass configuration
         ingressClass:
           enabled: true
           isDefaultClass: true
           name: traefik
-        
         # IngressRoute for dashboard (optional)
         ingressRoute:
           dashboard:
             enabled: false
-        
         # Providers
         providers:
           kubernetesCRD:
@@ -106,14 +99,12 @@ spec:
             allowExternalNameServices: true
             publishedService:
               enabled: false
-        
         # Logs
         logs:
           general:
             level: INFO
           access:
             enabled: true
-        
         # Metrics
         metrics:
           prometheus:
@@ -125,7 +116,6 @@ spec:
               enabled: true
             serviceMonitor:
               enabled: true
-        
         # Resources
         resources:
           requests:
@@ -134,7 +124,6 @@ spec:
           limits:
             cpu: "500m"
             memory: "512Mi"
-        
         # Security context
         securityContext:
           capabilities:
@@ -143,10 +132,8 @@ spec:
           runAsGroup: 65532
           runAsNonRoot: true
           runAsUser: 65532
-
         podSecurityContext:
           fsGroup: 65532
-
         # The PROXY protocol trust above covers the whole pod CIDR, so restrict
         # who can open the entrypoints to the frp client alone.
         extraObjects:
@@ -184,20 +171,19 @@ spec:
                   ports:
                     - port: 9000
                       protocol: TCP
-  
   destination:
     server: https://kubernetes.default.svc
     namespace: traefik
-  
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true # on a fresh cluster, CRDs from other apps (ServiceMonitor, Certificate...) may not exist yet
     retry:
-      limit: 3
+      limit: 10
       backoff:
-        duration: 5s
-        maxDuration: 3m
-
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

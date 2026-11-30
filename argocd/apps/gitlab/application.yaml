@@ -34,11 +34,12 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true # on a fresh cluster, CRDs from other apps (ServiceMonitor, Certificate...) may not exist yet
     # Migrations wait on Postgres/Valkey/MinIO coming up: retry longer than the
     # other infra apps instead of going Degraded on the first sync.
     retry:
       limit: 10
       backoff:
-        duration: 15s
+        duration: 10s
         factor: 2
         maxDuration: 5m
