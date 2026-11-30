@@ -22,8 +22,9 @@ jq -n --arg t "$TOKEN" '{title: "gitlab-runner", note: "Managed for Kubernetes (
 unset TOKEN
 ```
 
-3. Add `externalsecret-runner-token.yaml` next to this file, with the item ID printed
-   by `pass-cli` (`pass-cli vault list` gives the share ID of `k8s`). Both keys are
+3. Add `externalsecret-runner-token.yaml` next to this file. `remoteRef.key` is
+   `VAULT/ITEM_TITLE`: share IDs differ between your account and the access token,
+   names do not. Both keys are
    required: the chart projects `runner-token` **and** `runner-registration-token`
    from this secret, and a missing key fails the volume mount. The registration one
    stays empty.
@@ -49,7 +50,7 @@ spec:
   data:
     - secretKey: runnerToken
       remoteRef:
-        key: <SHARE_ID>/<ITEM_ID>
+        key: k8s/gitlab-runner
         property: runner-token
 ```
 
