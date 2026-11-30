@@ -1,0 +1,108 @@
+# Declares what the chart cannot: the cluster layout, the application keys and the
+# buckets they may use. Runs after every sync and only adds what is missing, so it
+# is safe to rerun. To add an application: a Proton Pass item, two keys in
+# externalsecret-app-keys.yaml, then an ensure_key line and its buckets below.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garage-bootstrap
+  namespace: garage
+data:
+  bootstrap.sh: |
+    set -eu
+    apk add --no-cache curl jq >/dev/null
+
+    API=http://garage-admin.garage.svc:3903/v2
+    call() { # METHOD ENDPOINT [JSON]
+      if [ $# -ge 3 ]; then
+        curl -fsS -X "$1" -H "Authorization: Bearer $GARAGE_ADMIN_TOKEN" \
+          -H 'Content-Type: application/json' "$API/$2" -d "$3"
+      else
+        curl -fsS -X "$1" -H "Authorization: Bearer $GARAGE_ADMIN_TOKEN" "$API/$2"
+      fi
+    }
+
+    echo "waiting for the 3 nodes"
+    until [ "$(call GET GetClusterStatus 2>/dev/null | jq '[.nodes[] | select(.isUp)] | length')" = 3 ]; do sleep 5; done
+
+    # Layout: every node without a role gets one zone (its hostname) and the
+    # capacity of its data volume. Garage keeps one copy per zone (replication 3).
+    roles=$(call GET GetClusterStatus | jq -c --argjson cap "$CAPACITY_BYTES" \
+      '[.nodes[] | select(.role == null) | {id, zone: .hostname, capacity: $cap, tags: []}]')
+    if [ "$roles" != "[]" ]; then
+      echo "assigning $(echo "$roles" | jq length) node(s)"
+      call POST UpdateClusterLayout "{\"roles\": $roles}" >/dev/null
+      version=$(call GET GetClusterLayout | jq '.version + 1')
+      call POST ApplyClusterLayout "{\"version\": $version}" >/dev/null
+    fi
+    until [ "$(call GET GetClusterHealth | jq -r .status)" = healthy ]; do sleep 5; done
+    echo "cluster healthy"
+
+    ensure_key() { # ID SECRET NAME
+      call GET "GetKeyInfo?id=$1" >/dev/null 2>&1 || {
+        call POST ImportKey "$(jq -nc --arg i "$1" --arg s "$2" --arg n "$3" \
+          '{accessKeyId: $i, secretAccessKey: $s, name: $n}')" >/dev/null
+        echo "key $3 imported"
+      }
+    }
+
+    ensure_bucket() { # ALIAS KEY_ID: read/write for that key only
+      id=$(call GET "GetBucketInfo?globalAlias=$1" 2>/dev/null | jq -r .id) || id=""
+      if [ -z "$id" ]; then
+        id=$(call POST CreateBucket "{\"globalAlias\": \"$1\"}" | jq -r .id)
+        echo "bucket $1 created"
+      fi
+      call POST AllowBucketKey "{\"bucketId\": \"$id\", \"accessKeyId\": \"$2\",
+        \"permissions\": {\"read\": true, \"write\": true, \"owner\": false}}" >/dev/null
+    }
+
+    ensure_key "$GITLAB_KEY_ID" "$GITLAB_SECRET" gitlab
+    for b in git-lfs gitlab-artifacts gitlab-uploads gitlab-packages gitlab-terraform-state \
+             gitlab-ci-secure-files gitlab-dependency-proxy gitlab-registry gitlab-backups gitlab-tmp; do
+      ensure_bucket "$b" "$GITLAB_KEY_ID"
+    done
+
+    ensure_key "$RUNNER_KEY_ID" "$RUNNER_SECRET" gitlab-runner
+    ensure_bucket gitlab-runner-cache "$RUNNER_KEY_ID"
+
+    echo "done"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: garage-bootstrap
+  namespace: garage
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bootstrap
+          image: alpine:3.22
+          command: [sh, /scripts/bootstrap.sh]
+          env:
+            # Matches persistence.data.size (500Gi) with some margin for the filesystem.
+            - name: CAPACITY_BYTES
+              value: "500000000000"
+            - name: GARAGE_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef: {name: garage-admin, key: token}
+          envFrom:
+            - secretRef:
+                name: garage-app-keys
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+      volumes:
+        - name: scripts
+          configMap:
+            name: garage-bootstrap

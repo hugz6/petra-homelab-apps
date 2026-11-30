@@ -21,6 +21,7 @@ spec:
     - 'https://charts.goauthentik.io'
     - 'https://charts.jetstack.io'
     - 'https://charts.longhorn.io'
+    - 'https://git.deuxfleurs.fr/Deuxfleurs/garage.git'
     - 'https://cloudnative-pg.io/charts'
     - 'https://prometheus-community.github.io/helm-charts'
     - 'https://traefik.github.io/charts'
