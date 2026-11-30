@@ -14,27 +14,18 @@ spec:
   source:
     repoURL: ghcr.io/hugz6/charts
     chart: protonpass-server
-    targetRevision: 0.3.1
+    targetRevision: 0.4.0
     helm:
       releaseName: protonpass
   destination:
     server: https://kubernetes.default.svc
     namespace: protonpass
-  # The chart keeps the gateway token with `lookup`, which is always empty under
-  # ArgoCD (helm template): every render would rotate the token and break ESO
-  # (401). Keep the value created on first sync.
-  ignoreDifferences:
-    - kind: Secret
-      name: protonpass-gateway-token
-      jsonPointers:
-        - /data
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
-      - RespectIgnoreDifferences=true
     # The ClusterSecretStore CRD comes from the external-secrets app.
     retry:
       limit: 10
