@@ -4,12 +4,22 @@
 Proton Pass item `gitlab-minio`) is already here; the `gitlab-runner-cache` bucket
 is created by the MinIO bucket job in the `gitlab` application.
 
-What is missing is the runner authentication token, which only exists once a
-runner has been created in a running GitLab (registration tokens are gone since
-GitLab 18). Until then the runner pod waits for its secret.
+`externalsecret-runner-token.yaml` holds the runner authentication token, from the
+Proton Pass item `gitlab-runner`. That token only exists once a runner has been
+created in a running GitLab (registration tokens are gone since GitLab 18), so on a
+fresh GitLab the item must be recreated; until then the runner pod waits for its
+secret. Steps 1-2 below, step 3 is already done.
 
-1. In GitLab: Admin area > CI/CD > Runners > New instance runner. Tick
-   "Run untagged jobs", create it, copy the `glrt-...` token.
+1. Create an instance runner. In GitLab: Admin area > CI/CD > Runners > New
+   instance runner, tick "Run untagged jobs", copy the `glrt-...` token. Or, without
+   the UI, from the toolbox (step 2 then takes the token from this command's output):
+
+```bash
+kubectl -n gitlab exec deploy/gitlab-toolbox -c toolbox -- gitlab-rails runner '
+r = Ci::Runners::CreateRunnerService.new(user: User.find_by_username("root"),
+  params: { runner_type: "instance_type", description: "homelab-k8s", run_untagged: true }).execute
+puts r.payload[:runner].token'
+```
 
 2. Store it in Proton Pass, vault `k8s`, as a custom item `gitlab-runner` with a
    hidden field `runner-token`. The value goes through stdin, never the command line:
