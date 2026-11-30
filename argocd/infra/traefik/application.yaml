@@ -12,14 +12,10 @@ spec:
   source:
     chart: traefik
     repoURL: https://traefik.github.io/charts
-    targetRevision: 32.1.1
+    targetRevision: 43.0.0
     helm:
       releaseName: traefik
       valuesObject:
-        # Global options
-        globalArguments:
-          - "--global.checknewversion"
-          - "--global.sendanonymoususage=false"
         # Additional arguments for Traefik
         additionalArguments:
           - "--log.level=INFO"
@@ -39,8 +35,9 @@ spec:
         # Service configuration
         service:
           enabled: true
-          type: ClusterIP
           annotations: {}
+          spec:
+            type: ClusterIP
         # Ports configuration
         ports:
           web:
@@ -49,8 +46,6 @@ spec:
               default: true
             exposedPort: 80
             protocol: TCP
-            redirectTo:
-              port: websecure
             # Traffic reaches Traefik through the frp client, so the real client
             # IP only survives in the PROXY protocol header it prepends.
             proxyProtocol:
@@ -59,20 +54,27 @@ spec:
             forwardedHeaders:
               trustedIPs:
                 - 10.233.64.0/18
+            http:
+              redirections:
+                entryPoint:
+                  to: websecure
+                  scheme: https
+                  permanent: true
           websecure:
             port: 8443
             expose:
               default: true
             exposedPort: 443
             protocol: TCP
-            tls:
-              enabled: true
             proxyProtocol:
               trustedIPs:
                 - 10.233.64.0/18
             forwardedHeaders:
               trustedIPs:
                 - 10.233.64.0/18
+            http:
+              tls:
+                enabled: true
           metrics:
             port: 9100
             expose:
@@ -90,6 +92,8 @@ spec:
             proxyProtocol:
               trustedIPs:
                 - 10.233.64.0/18
+          traefik:
+            port: 9000
         # IngressClass configuration
         ingressClass:
           enabled: true
@@ -110,12 +114,6 @@ spec:
             allowExternalNameServices: true
             publishedService:
               enabled: false
-        # Logs
-        logs:
-          general:
-            level: INFO
-          access:
-            enabled: true
         # Metrics
         metrics:
           prometheus:
@@ -185,6 +183,9 @@ spec:
                   ports:
                     - port: 9000
                       protocol: TCP
+        global:
+          checkNewVersion: true
+          sendAnonymousUsage: false
   destination:
     server: https://kubernetes.default.svc
     namespace: traefik
