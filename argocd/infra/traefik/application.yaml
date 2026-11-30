@@ -79,6 +79,17 @@ spec:
               default: false
             exposedPort: 9100
             protocol: TCP
+          # Git over SSH from the frp client (VPS port 2222), routed to gitlab-shell by the
+          # IngressRouteTCP of the GitLab chart. Client IP carried by the PROXY protocol.
+          gitlab-shell:
+            port: 2222
+            expose:
+              default: true
+            exposedPort: 2222
+            protocol: TCP
+            proxyProtocol:
+              trustedIPs:
+                - 10.233.64.0/18
         # IngressClass configuration
         ingressClass:
           enabled: true

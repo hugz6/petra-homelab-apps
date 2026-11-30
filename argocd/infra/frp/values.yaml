@@ -140,3 +140,12 @@ frpc:
       customDomains:
         - "*.beutra.fr"
         - "beutra.fr"
+
+    # Git over SSH: VPS port 2222 (allowed in frps allowPorts and UFW) to the Traefik
+    # entrypoint gitlab-shell, which routes it to GitLab's gitlab-shell.
+    - name: "gitlab-ssh"
+      type: "tcp"
+      proxyProtocolVersion: "v2"
+      localIP: "traefik.traefik.svc.cluster.local"
+      localPort: 2222
+      remotePort: 2222

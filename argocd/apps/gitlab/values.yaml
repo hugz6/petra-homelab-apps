@@ -2,6 +2,14 @@
 global:
   edition: ce
 
+  # Git over SSH: VPS port 2222 -> frp -> Traefik entrypoint gitlab-shell -> gitlab-shell.
+  # The port is the one shown in clone URLs; the PROXY protocol carries the client IP
+  # from Traefik to gitlab-shell.
+  shell:
+    port: 2222
+    tcp:
+      proxyProtocol: true
+
   hosts:
     domain: beutra.fr
     https: true
@@ -108,10 +116,12 @@ gitlab-runner:
   install: false
 
 gitlab:
-  # Git over SSH is not reachable: the frp tunnel only forwards 80/443, so the
-  # shell chart (and its Traefik TCP route) is dropped. Clone over HTTPS.
+  # gitlab-sshd (not OpenSSH): it understands the PROXY protocol sent by Traefik.
   gitlab-shell:
-    enabled: false
+    enabled: true
+    sshDaemon: gitlab-sshd
+    config:
+      proxyProtocol: true
 
   webservice:
     minReplicas: 1
