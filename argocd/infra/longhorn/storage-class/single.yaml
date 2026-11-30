@@ -9,8 +9,10 @@ metadata:
   name: longhorn-single
   annotations:
     # Parameters of a StorageClass are immutable: replace it on change. Existing
-    # volumes keep the settings they were created with.
+    # volumes keep the settings they were created with. The server-side diff
+    # (dry-run apply) fails on immutable fields, so this object uses the client one.
     argocd.argoproj.io/sync-options: Replace=true
+    argocd.argoproj.io/compare-options: ServerSideDiff=false
 provisioner: driver.longhorn.io
 parameters:
   numberOfReplicas: "1"
