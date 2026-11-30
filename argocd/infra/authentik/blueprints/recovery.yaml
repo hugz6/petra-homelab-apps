@@ -1,8 +1,8 @@
-# Password recovery: the user gives a username or email, gets a link by email, sets a
-# new password, then is logged in. Based on authentik's example blueprint
-# (flows-recovery-email-verification.yaml), with a password policy on the new
-# password and the flow linked to the login page ("Forgot username or password?").
-# Needs outgoing email (AUTHENTIK_EMAIL__* settings), used through the global settings.
+# Password recovery without email: an admin creates a recovery link for the user
+# (Directory > Users > user > "Create recovery link") and hands it over by any other
+# channel. The link opens this flow with the user already known: new password, save,
+# login. Opened without such a link, the flow is refused (policy below), and the login
+# page shows no "forgot password" link: there is no self-service recovery.
 version: 1
 metadata:
   name: "recovery"
@@ -18,30 +18,29 @@ entries:
       designation: recovery
       authentication: require_unauthenticated
 
+  # Only plans created by an admin recovery link carry the target user
+  # (`pending_user`); a direct visit has none and is denied.
+  - model: authentik_policies_expression.expressionpolicy
+    id: require-recovery-link
+    state: present
+    identifiers:
+      name: default-recovery-require-link
+    attrs:
+      expression: |
+        return "pending_user" in request.context
+
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      policy: !KeyOf require-recovery-link
+      target: !KeyOf flow
+      order: 0
+    attrs:
+      negate: false
+      enabled: true
+      timeout: 30
+
   # Stages
-
-  - model: authentik_stages_identification.identificationstage
-    id: identification
-    state: present
-    identifiers:
-      name: default-recovery-identification
-    attrs:
-      user_fields: [email, username]
-
-  - model: authentik_stages_email.emailstage
-    id: email
-    state: present
-    identifiers:
-      name: default-recovery-email
-    attrs:
-      use_global_settings: true
-      token_expiry: minutes=30
-      subject: Reset your password
-      template: email/password_reset.html
-      activate_user_on_success: true
-      # Limits how many links can be requested for one account in a short time.
-      recovery_max_attempts: 5
-      recovery_cache_timeout: minutes=5
 
   - model: authentik_stages_prompt.prompt
     id: field-password
@@ -113,33 +112,7 @@ entries:
     identifiers:
       name: default-recovery-user-login
 
-  # Flow order: identification (10), email link (20), new password (30), save (40),
-  # login (100).
-
-  - model: authentik_flows.flowstagebinding
-    id: binding-identification
-    state: present
-    identifiers:
-      target: !KeyOf flow
-      stage: !KeyOf identification
-      order: 10
-    attrs:
-      evaluate_on_plan: true
-      re_evaluate_policies: true
-      policy_engine_mode: any
-      invalid_response_action: retry
-
-  - model: authentik_flows.flowstagebinding
-    state: present
-    identifiers:
-      target: !KeyOf flow
-      stage: !KeyOf email
-      order: 20
-    attrs:
-      evaluate_on_plan: true
-      re_evaluate_policies: true
-      policy_engine_mode: any
-      invalid_response_action: retry
+  # Flow order: new password (30), save (40), login (100).
 
   - model: authentik_flows.flowstagebinding
     state: present
@@ -177,30 +150,21 @@ entries:
       policy_engine_mode: any
       invalid_response_action: retry
 
-  # When the user opened the email link, the flow is restored with the user already
-  # known: skip the identification stage then.
+  # Removed: the email-based version of this flow (identification + email link).
+  - model: authentik_stages_identification.identificationstage
+    state: absent
+    identifiers:
+      name: default-recovery-identification
+  - model: authentik_stages_email.emailstage
+    state: absent
+    identifiers:
+      name: default-recovery-email
   - model: authentik_policies_expression.expressionpolicy
-    id: skip-if-restored
-    state: present
+    state: absent
     identifiers:
       name: default-recovery-skip-if-restored
-    attrs:
-      expression: |
-        return bool(request.context.get('is_restored', True))
 
-  - model: authentik_policies.policybinding
-    state: present
-    identifiers:
-      policy: !KeyOf skip-if-restored
-      target: !KeyOf binding-identification
-      order: 0
-    attrs:
-      negate: false
-      enabled: true
-      timeout: 30
-
-  # Make it the recovery flow of the default brand, and show the link on the login page.
-
+  # Recovery links created from the admin interface use the brand's recovery flow.
   - model: authentik_brands.brand
     state: present
     identifiers:
@@ -208,8 +172,8 @@ entries:
     attrs:
       flow_recovery: !Find [authentik_flows.flow, [slug, default-recovery-flow]]
 
-  # Blueprints validate the attrs alone (not merged with the existing stage), so the
-  # current settings of this default stage are repeated here.
+  # No self-service: no "forgot password" link on the login page. Blueprints validate
+  # the attrs alone, so the current settings of this default stage are repeated here.
   - model: authentik_stages_identification.identificationstage
     state: present
     identifiers:
@@ -219,4 +183,4 @@ entries:
       case_insensitive_matching: true
       show_matched_user: true
       pretend_user_exists: true
-      recovery_flow: !Find [authentik_flows.flow, [slug, default-recovery-flow]]
+      recovery_flow: null
