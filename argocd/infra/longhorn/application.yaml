@@ -10,20 +10,34 @@ spec:
   sources:
     - repoURL: https://charts.longhorn.io
       chart: longhorn
-      targetRevision: 1.7.2
+      targetRevision: 1.13.0
       helm:
         parameters:
           - name: preUpgradeChecker.jobEnabled
             value: "false"
         releaseName: longhorn
         valuesObject:
+          # Trimmed for a 3-worker homelab: one copy of each controller instead of 2-3
+          # (they only reconcile, a restart costs seconds), and 2 data replicas, which
+          # still survive the loss of a node.
           persistence:
             defaultClass: true
-            defaultClassReplicaCount: 3
+            defaultClassReplicaCount: 2
           defaultSettings:
+            defaultReplicaCount: '{"v1":"2","v2":"2"}'
+            # CPU request of each instance-manager, in % of the node (default 12).
+            guaranteedInstanceManagerCPU: '{"v1":"5","v2":"5"}'
+          defaultBackupStore:
             backupTarget: ""
-            defaultReplicaCount: 3
-            guaranteedInstanceManagerCpu: 12
+          csi:
+            attacherReplicaCount: 1
+            provisionerReplicaCount: 1
+            resizerReplicaCount: 1
+            snapshotterReplicaCount: 1
+          longhornGlobalManager:
+            replicas: 1
+          longhornUI:
+            replicas: 1
           ingress:
             enabled: false
           service:
