@@ -9,6 +9,7 @@ blueprints:
     - authentik-blueprints-groups
     - authentik-blueprints-apps
     - authentik-blueprints-outposts
+    - authentik-blueprints-recovery
 
 authentik:
   host: https://auth.beutra.fr

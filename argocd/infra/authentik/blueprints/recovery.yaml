@@ -1,0 +1,216 @@
+# Password recovery: the user gives a username or email, gets a link by email, sets a
+# new password, then is logged in. Based on authentik's example blueprint
+# (flows-recovery-email-verification.yaml), with a password policy on the new
+# password and the flow linked to the login page ("Forgot username or password?").
+# Needs outgoing email (AUTHENTIK_EMAIL__* settings), used through the global settings.
+version: 1
+metadata:
+  name: "recovery"
+entries:
+  - model: authentik_flows.flow
+    id: flow
+    state: present
+    identifiers:
+      slug: default-recovery-flow
+    attrs:
+      name: Default recovery flow
+      title: Reset your password
+      designation: recovery
+      authentication: require_unauthenticated
+
+  # Stages
+
+  - model: authentik_stages_identification.identificationstage
+    id: identification
+    state: present
+    identifiers:
+      name: default-recovery-identification
+    attrs:
+      user_fields: [email, username]
+
+  - model: authentik_stages_email.emailstage
+    id: email
+    state: present
+    identifiers:
+      name: default-recovery-email
+    attrs:
+      use_global_settings: true
+      token_expiry: minutes=30
+      subject: Reset your password
+      template: email/password_reset.html
+      activate_user_on_success: true
+      # Limits how many links can be requested for one account in a short time.
+      recovery_max_attempts: 5
+      recovery_cache_timeout: minutes=5
+
+  - model: authentik_stages_prompt.prompt
+    id: field-password
+    state: present
+    identifiers:
+      name: default-recovery-field-password
+    attrs:
+      field_key: password
+      label: Password
+      type: password
+      required: true
+      placeholder: Password
+      order: 0
+      placeholder_expression: false
+
+  - model: authentik_stages_prompt.prompt
+    id: field-password-repeat
+    state: present
+    identifiers:
+      name: default-recovery-field-password-repeat
+    attrs:
+      field_key: password_repeat
+      label: Password (repeat)
+      type: password
+      required: true
+      placeholder: Password (repeat)
+      order: 1
+      placeholder_expression: false
+
+  # The new password: at least 12 characters, and not found in public breaches
+  # (Have I Been Pwned, only a hash prefix leaves the cluster).
+  - model: authentik_policies_password.passwordpolicy
+    id: password-policy
+    state: present
+    identifiers:
+      name: default-recovery-password-policy
+    attrs:
+      password_field: password
+      check_static_rules: true
+      length_min: 12
+      check_have_i_been_pwned: true
+      hibp_allowed_count: 0
+      check_zxcvbn: false
+      error_message: "At least 12 characters, and not a password known from a data breach."
+
+  - model: authentik_stages_prompt.promptstage
+    id: prompt-password
+    state: present
+    identifiers:
+      name: default-recovery-prompt-password
+    attrs:
+      fields:
+        - !KeyOf field-password
+        - !KeyOf field-password-repeat
+      validation_policies:
+        - !KeyOf password-policy
+
+  - model: authentik_stages_user_write.userwritestage
+    id: user-write
+    state: present
+    identifiers:
+      name: default-recovery-user-write
+    attrs:
+      user_creation_mode: never_create
+
+  - model: authentik_stages_user_login.userloginstage
+    id: user-login
+    state: present
+    identifiers:
+      name: default-recovery-user-login
+
+  # Flow order: identification (10), email link (20), new password (30), save (40),
+  # login (100).
+
+  - model: authentik_flows.flowstagebinding
+    id: binding-identification
+    state: present
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf identification
+      order: 10
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: true
+      policy_engine_mode: any
+      invalid_response_action: retry
+
+  - model: authentik_flows.flowstagebinding
+    state: present
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf email
+      order: 20
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: true
+      policy_engine_mode: any
+      invalid_response_action: retry
+
+  - model: authentik_flows.flowstagebinding
+    state: present
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf prompt-password
+      order: 30
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: false
+      policy_engine_mode: any
+      invalid_response_action: retry
+
+  - model: authentik_flows.flowstagebinding
+    state: present
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf user-write
+      order: 40
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: false
+      policy_engine_mode: any
+      invalid_response_action: retry
+
+  - model: authentik_flows.flowstagebinding
+    state: present
+    identifiers:
+      target: !KeyOf flow
+      stage: !KeyOf user-login
+      order: 100
+    attrs:
+      evaluate_on_plan: true
+      re_evaluate_policies: false
+      policy_engine_mode: any
+      invalid_response_action: retry
+
+  # When the user opened the email link, the flow is restored with the user already
+  # known: skip the identification stage then.
+  - model: authentik_policies_expression.expressionpolicy
+    id: skip-if-restored
+    state: present
+    identifiers:
+      name: default-recovery-skip-if-restored
+    attrs:
+      expression: |
+        return bool(request.context.get('is_restored', True))
+
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      policy: !KeyOf skip-if-restored
+      target: !KeyOf binding-identification
+      order: 0
+    attrs:
+      negate: false
+      enabled: true
+      timeout: 30
+
+  # Make it the recovery flow of the default brand, and show the link on the login page.
+
+  - model: authentik_brands.brand
+    state: present
+    identifiers:
+      domain: authentik-default
+    attrs:
+      flow_recovery: !KeyOf flow
+
+  - model: authentik_stages_identification.identificationstage
+    state: present
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      recovery_flow: !KeyOf flow

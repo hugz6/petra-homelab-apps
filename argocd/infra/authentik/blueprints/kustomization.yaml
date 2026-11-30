@@ -11,6 +11,9 @@ configMapGenerator:
 - name: authentik-blueprints-outposts
   files:
     - outposts.yaml
+- name: authentik-blueprints-recovery
+  files:
+    - recovery.yaml
 
 generatorOptions:
   disableNameSuffixHash: true
