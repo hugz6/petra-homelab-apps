@@ -122,14 +122,14 @@ spec:
 
     - name: homelab.secrets
       rules:
-        - alert: SealedSecretUnsealFailing
-          expr: increase(sealed_secrets_controller_unseal_errors_total[10m]) > 0
+        - alert: ExternalSecretNotSynced
+          expr: externalsecret_status_condition{condition="Ready", status="False"} == 1
           for: 10m
           labels:
             severity: warning
           annotations:
-            summary: "sealed-secrets cannot unseal some secrets ({{ $labels.reason }})"
-            description: "Check `kubectl get sealedsecrets -A`. Usually a secret sealed with a deleted key."
+            summary: "ExternalSecret {{ $labels.namespace }}/{{ $labels.name }} cannot sync from Proton Pass"
+            description: "Check `kubectl -n {{ $labels.namespace }} describe externalsecret {{ $labels.name }}` and the protonpass pod logs. Usually a deleted item or field, or an expired personal access token."
 
     - name: homelab.nodes
       rules:

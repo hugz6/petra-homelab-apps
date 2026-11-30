@@ -15,6 +15,10 @@ spec:
     targetRevision: 2.11.0
     helm:
       releaseName: external-secrets
+      valuesObject:
+        # Feeds the ExternalSecretNotSynced alert (kube-prometheus-stack homelab-rules).
+        serviceMonitor:
+          enabled: true
   destination:
     server: https://kubernetes.default.svc
     namespace: external-secrets
