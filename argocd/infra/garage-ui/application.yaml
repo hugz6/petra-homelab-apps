@@ -1,0 +1,89 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: garage-ui
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: infrastructure
+  sources:
+    # Web admin of the Garage S3 with OIDC login through authentik (admin group only).
+    - repoURL: https://helm.noste.dev/
+      chart: garage-ui
+      targetRevision: 0.14.0
+      helm:
+        releaseName: garage-ui
+        valuesObject:
+          config:
+            server:
+              domain: garage.infra.beutra.fr
+              root_url: https://garage.infra.beutra.fr
+            garage:
+              endpoint: http://garage.garage.svc.cluster.local:3900
+              admin_endpoint: http://garage-admin.garage.svc.cluster.local:3903
+              region: garage
+              # Admin token of the Garage cluster (Proton Pass item garage).
+              existingSecret:
+                name: garage-admin
+                key: token
+            auth:
+              jwt_private_key_secret:
+                name: garage-ui
+                key: jwt-key.pem
+              # SSO only: no local user.
+              admin:
+                enabled: false
+              oidc:
+                enabled: true
+                provider_name: Authentik
+                client_id: garage-ui
+                existingSecret:
+                  name: garage-ui
+                  key: client-secret
+                issuer_url: https://auth.beutra.fr/application/o/garage/
+                scopes: [openid, email, profile, groups]
+                # authentik puts the user's groups in the "groups" claim.
+                role_attribute_path: groups
+                admin_role: admin
+            cors:
+              allowed_origins:
+                - https://garage.infra.beutra.fr
+          ingress:
+            enabled: true
+            className: traefik
+            annotations:
+              cert-manager.io/cluster-issuer: letsencrypt-prod
+            hosts:
+              - host: garage.infra.beutra.fr
+                paths:
+                  - path: /
+                    pathType: Prefix
+            tls:
+              - secretName: garage-ui-tls
+                hosts:
+                  - garage.infra.beutra.fr
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+    - repoURL: https://github.com/hugz6/petra-homelab-apps.git
+      targetRevision: main
+      path: argocd/infra/garage-ui/resources
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: garage
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

@@ -37,6 +37,9 @@ server:
     - secretRef:
         name: authentik-oidc-gitlab
         optional: true
+    - secretRef:
+        name: authentik-oidc-garage-ui
+        optional: true
   env:
     - name: AUTHENTIK_POSTGRESQL__HOST
       valueFrom:
@@ -92,6 +95,9 @@ worker:
         optional: true
     - secretRef:
         name: authentik-oidc-gitlab
+        optional: true
+    - secretRef:
+        name: authentik-oidc-garage-ui
         optional: true
   env:
     - name: AUTHENTIK_POSTGRESQL__HOST
