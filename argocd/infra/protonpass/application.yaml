@@ -1,0 +1,35 @@
+# The personal access token is created by hand, before the first sync:
+#   kubectl -n protonpass create secret generic protonpass-pat --from-file=pat=./pat
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: protonpass
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: infrastructure
+  source:
+    repoURL: ghcr.io/hugz6/charts
+    chart: protonpass-server
+    targetRevision: 0.2.0
+    helm:
+      releaseName: protonpass
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: protonpass
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    # The ClusterSecretStore CRD comes from the external-secrets app.
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
