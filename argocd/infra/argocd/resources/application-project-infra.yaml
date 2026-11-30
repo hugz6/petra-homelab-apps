@@ -17,7 +17,6 @@ spec:
     - 'ghcr.io/hugz6/charts'
     - 'ghcr.io/hugz6/frp'
     - 'https://argoproj.github.io/argo-helm'
-    - 'https://bitnami.github.io/sealed-secrets'
     - 'https://charts.external-secrets.io'
     - 'https://charts.goauthentik.io'
     - 'https://charts.jetstack.io'
