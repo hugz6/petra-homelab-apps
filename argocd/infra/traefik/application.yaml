@@ -168,6 +168,9 @@ spec:
                       protocol: TCP
                     - port: 8443
                       protocol: TCP
+                    # gitlab-shell entrypoint (Git over SSH)
+                    - port: 2222
+                      protocol: TCP
                 - from:
                     - namespaceSelector:
                         matchLabels:
