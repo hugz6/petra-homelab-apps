@@ -206,7 +206,7 @@ entries:
     identifiers:
       domain: authentik-default
     attrs:
-      flow_recovery: !KeyOf flow
+      flow_recovery: !Find [authentik_flows.flow, [slug, default-recovery-flow]]
 
   # Blueprints validate the attrs alone (not merged with the existing stage), so the
   # current settings of this default stage are repeated here.
@@ -219,4 +219,4 @@ entries:
       case_insensitive_matching: true
       show_matched_user: true
       pretend_user_exists: true
-      recovery_flow: !KeyOf flow
+      recovery_flow: !Find [authentik_flows.flow, [slug, default-recovery-flow]]
