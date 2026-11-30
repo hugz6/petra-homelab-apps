@@ -7,7 +7,6 @@ blueprints:
   use_default: true
   configMaps:
     - authentik-blueprints-groups
-    - authentik-blueprints-users
     - authentik-blueprints-apps
     - authentik-blueprints-outposts
 

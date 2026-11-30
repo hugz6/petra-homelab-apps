@@ -5,9 +5,6 @@ configMapGenerator:
 - name: authentik-blueprints-groups
   files:
     - groups.yaml
-- name: authentik-blueprints-users
-  files:
-    - users.yaml
 - name: authentik-blueprints-apps
   files:
     - applications.yaml
