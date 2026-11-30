@@ -16,8 +16,12 @@ spec:
           - name: prometheus.servicemonitor.enabled
             value: "true"
     - repoURL: https://github.com/hugz6/petra-homelab-apps.git
-      targetRevision: HEAD
+      targetRevision: main
       path: argocd/infra/cert-manager
+      # Only the issuer: this folder also holds this Application, which belongs to
+      # infra-app-of-apps (both apps fought over it, SharedResourceWarning).
+      directory:
+        include: cluster-issuer.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: cert-manager
