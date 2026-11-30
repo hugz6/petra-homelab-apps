@@ -83,7 +83,9 @@ spec:
         name: data
       spec:
         accessModes: ["ReadWriteOnce"]
-        storageClassName: longhorn-single
+        # Two Longhorn replicas: Valkey runs as a single instance and GitLab cannot
+        # work without it, so its data must survive the loss of a node.
+        storageClassName: longhorn
         resources:
           requests:
             storage: 8Gi
