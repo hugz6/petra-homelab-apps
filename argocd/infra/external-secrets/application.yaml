@@ -29,7 +29,6 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
-      - SkipDryRunOnMissingResource=true # on a fresh cluster, CRDs from other apps (ServiceMonitor, Certificate...) may not exist yet
     retry:
       limit: 10
       backoff:

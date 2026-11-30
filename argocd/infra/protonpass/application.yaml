@@ -26,7 +26,6 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
-      - SkipDryRunOnMissingResource=true # on a fresh cluster, CRDs from other apps (ServiceMonitor, Certificate...) may not exist yet
     # The ClusterSecretStore CRD comes from the external-secrets app.
     retry:
       limit: 10
