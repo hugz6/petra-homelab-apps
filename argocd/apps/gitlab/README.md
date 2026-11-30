@@ -1,6 +1,6 @@
 # GitLab
 
-Cloud-native GitLab (chart `gitlab` 10.5.11 / GitLab 19.5.9) on `gitlab.beutra.fr`,
+Cloud-native GitLab (chart `gitlab` 10.6.3 / GitLab 19.6.2) on `gitlab.beutra.fr`,
 container registry on `registry.beutra.fr`.
 
 Chart 10 removed the bundled PostgreSQL, Redis and MinIO, so this app ships its
