@@ -24,9 +24,9 @@ runners:
         Path = "runner"
         Shared = true
         [runners.cache.s3]
-          ServerAddress = "gitlab-minio.gitlab.svc.cluster.local:9000"
+          ServerAddress = "garage.garage.svc.cluster.local:3900"
           BucketName = "gitlab-runner-cache"
-          BucketLocation = "us-east-1"
+          BucketLocation = "garage"
           Insecure = true
 
 rbac:

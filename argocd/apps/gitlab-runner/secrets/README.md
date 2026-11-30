@@ -1,8 +1,8 @@
 # gitlab-runner secrets
 
-`externalsecret-cache.yaml` (MinIO credentials for the distributed cache, from the
-Proton Pass item `gitlab-minio`) is already here; the `gitlab-runner-cache` bucket
-is created by the MinIO bucket job in the `gitlab` application.
+`externalsecret-cache.yaml` (Garage S3 key for the distributed cache, from the
+Proton Pass item `garage-gitlab-runner`) is already here; the key and the
+`gitlab-runner-cache` bucket are created by the bootstrap job of the `garage` application.
 
 `externalsecret-runner-token.yaml` holds the runner authentication token, from the
 Proton Pass item `gitlab-runner`. That token only exists once a runner has been

@@ -34,7 +34,7 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
-    # Migrations wait on Postgres/Valkey/MinIO coming up: retry longer than the
+    # Migrations wait on Postgres/Valkey coming up: retry longer than the
     # other infra apps instead of going Degraded on the first sync.
     retry:
       limit: 10

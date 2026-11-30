@@ -4,17 +4,17 @@ Cloud-native GitLab (chart `gitlab` 10.3.2 / GitLab 19.3.2) on `gitlab.beutra.fr
 container registry on `registry.beutra.fr`.
 
 Chart 10 removed the bundled PostgreSQL, Redis and MinIO, so this app ships its
-own datastores:
+own datastores, and uses the cluster-wide Garage S3:
 
 | Component | Where | Notes |
 |---|---|---|
 | PostgreSQL | `postgres/cnpg-cluster.yaml` | CNPG, 3 instances, **PG 17 pinned** (GitLab 19 supports 17 only) |
-| Redis | `datastores/valkey.yaml` | Valkey 8, single node, 8Gi |
-| Object storage | `datastores/minio.yaml` | single-node MinIO, 100Gi, buckets created by a sync-hook Job |
+| Redis | `datastores/valkey.yaml` | Valkey 8, single node, 8Gi on 2 Longhorn replicas |
+| Object storage | Garage (`argocd/infra/garage`) | shared S3; buckets and the `gitlab` key are created by its bootstrap job, key in Proton Pass `garage-gitlab` |
 
 ## First boot
 
-1. Push; ArgoCD syncs datastores (wave -2), buckets (wave -1), then the chart.
+1. Push; ArgoCD syncs datastores (wave -2), secrets (wave -3), then the chart.
    The `migrations` job waits for Postgres, so the first sync takes a while.
 2. Get the generated root password:
 
@@ -38,5 +38,5 @@ available. After changing blueprints, restart `deploy/authentik-worker` and
   resets and notifications do not leave the cluster.
 - **No scheduled backups**: `gitlab.toolbox.backups.cron.enabled` is off. The
   s3cmd credentials are in place, so enabling it is a values change; backups land
-  in the `gitlab-backups` bucket on the same MinIO as the data it backs up.
+  in the `gitlab-backups` bucket on Garage, next to the data it backs up.
 - KAS (agent server), Pages and Zoekt are disabled.
