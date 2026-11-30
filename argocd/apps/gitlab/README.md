@@ -36,7 +36,9 @@ available. After changing blueprints, restart `deploy/authentik-worker` and
   disabled. Clone over HTTPS.
 - **No outgoing email**: SMTP is not configured (`global.smtp`), so password
   resets and notifications do not leave the cluster.
-- **No scheduled backups**: `gitlab.toolbox.backups.cron.enabled` is off. The
-  s3cmd credentials are in place, so enabling it is a values change; backups land
-  in the `gitlab-backups` bucket on Garage, next to the data it backs up.
+- **Backups stay on the cluster**: the official backup runs every night at 02:30
+  (`gitlab-toolbox-backup` CronJob, last 7 kept) into the `gitlab-backups` bucket on
+  Garage, repositories streamed by Gitaly (server-side). Until Garage has an
+  off-site copy, they live on the same machines as the data. Manual run:
+  `kubectl -n gitlab create job --from=cronjob/gitlab-toolbox-backup backup-manual`.
 - KAS (agent server), Pages and Zoekt are disabled.

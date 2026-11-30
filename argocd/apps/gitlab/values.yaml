@@ -147,6 +147,19 @@ gitlab:
     metrics:
       serviceMonitor:
         enabled: true
+    # Server-side backups: Gitaly streams the repositories straight to Garage
+    # instead of through the toolbox (backup-utility --repositories-server-side).
+    backup:
+      goCloudUrl: "s3://gitlab-backups?awssdk=v2&region=garage&endpoint=http://garage.garage.svc.cluster.local:3900&use_path_style=true&prefix=repositories/"
+    extraEnvFrom:
+      AWS_ACCESS_KEY_ID:
+        secretKeyRef:
+          name: gitlab-backup-s3
+          key: accesskey
+      AWS_SECRET_ACCESS_KEY:
+        secretKeyRef:
+          name: gitlab-backup-s3
+          key: secretkey
 
   gitlab-exporter:
     metrics:
@@ -154,6 +167,18 @@ gitlab:
         enabled: true
   toolbox:
     backups:
+      # Official GitLab backup every night (database, uploads, LFS, packages,
+      # artifacts, registry...) into the gitlab-backups bucket on Garage; the
+      # repositories go there directly from Gitaly. Keeps the last 7 backups.
+      cron:
+        enabled: true
+        schedule: "30 2 * * *"
+        extraArgs: "--repositories-server-side --maximum-backups 7"
+        # Scratch space: objects are downloaded and packed here before upload.
+        persistence:
+          enabled: true
+          storageClass: longhorn-single
+          size: 50Gi
       objectStorage:
         backend: s3
         config:
