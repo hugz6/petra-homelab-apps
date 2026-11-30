@@ -208,9 +208,15 @@ entries:
     attrs:
       flow_recovery: !KeyOf flow
 
+  # Blueprints validate the attrs alone (not merged with the existing stage), so the
+  # current settings of this default stage are repeated here.
   - model: authentik_stages_identification.identificationstage
     state: present
     identifiers:
       name: default-authentication-identification
     attrs:
+      user_fields: [email, username]
+      case_insensitive_matching: true
+      show_matched_user: true
+      pretend_user_exists: true
       recovery_flow: !KeyOf flow
