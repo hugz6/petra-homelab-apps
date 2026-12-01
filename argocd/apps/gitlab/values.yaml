@@ -143,6 +143,12 @@ gitlab:
   sidekiq:
     minReplicas: 1
     maxReplicas: 2
+    # Idle sidekiq (cron jobs, polling) uses ~430m (p95 ~800m): the chart's 350m
+    # target kept the HPA at max replicas (KubeHpaMaxedOut). One sidekiq process
+    # saturates near 1 CPU, so only scale out then.
+    hpa:
+      cpu:
+        targetAverageValue: 1
     metrics:
       podMonitor:
         enabled: true
