@@ -1,0 +1,36 @@
+# Values of the operator's kubero chart (helm-charts/kubero at v0.2.2), merged
+# over its defaults.
+apiVersion: application.kubero.dev/v1alpha1
+kind: Kubero
+metadata:
+  name: kubero
+  namespace: kubero
+  annotations:
+    # The CRD comes from operator.yaml in the same sync.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  image:
+    tag: v3.1.1
+    pullPolicy: IfNotPresent
+  ingress:
+    enabled: true
+    className: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - host: cloud.beutra.fr
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: kubero-tls
+        hosts:
+          - cloud.beutra.fr
+  kubero:
+    webhook_url: https://cloud.beutra.fr/api/repo/webhooks
+    database:
+      # The chart default ("") disables dynamic provisioning.
+      storageClassName: longhorn
+      size: 1Gi
+    config:
+      clusterissuer: letsencrypt-prod

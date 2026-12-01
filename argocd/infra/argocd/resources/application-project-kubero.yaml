@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: kubero
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Kubero, confined to its vcluster
+  sourceRepos:
+    - 'https://github.com/hugz6/petra-homelab-apps.git'
+  # Only the vcluster: inside it everything is allowed (CRDs, ClusterRoles), but a
+  # change in this project can never touch the host cluster.
+  destinations:
+    - namespace: '*'
+      name: kubero
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'

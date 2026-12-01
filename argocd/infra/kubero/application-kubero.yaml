@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kubero
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # The vcluster (wave 2) must be up and registered first.
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  # The kubero project can only target the vcluster, never the host cluster.
+  project: kubero
+  source:
+    repoURL: https://github.com/hugz6/petra-homelab-apps.git
+    targetRevision: main
+    path: argocd/infra/kubero/vcluster
+  destination:
+    name: kubero
+    namespace: kubero
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

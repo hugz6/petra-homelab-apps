@@ -1,0 +1,11 @@
+# Deployed inside the vcluster, not on the host.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - https://raw.githubusercontent.com/kubero-dev/kubero-operator/v0.2.2/deploy/operator.yaml
+  - namespace.yaml
+  - kubero.yaml
+images:
+  # gcr.io/kubebuilder was shut down: the operator's sidecar image no longer exists there.
+  - name: gcr.io/kubebuilder/kube-rbac-proxy
+    newName: quay.io/brancz/kube-rbac-proxy

@@ -1,0 +1,98 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kubero-vcluster
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # After ESO (wave 0) and protonpass (wave 1): kubero-secrets comes from Proton Pass.
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: infrastructure
+  sources:
+    # Kubero's operator and UI need near cluster-admin rights (cluster-wide secrets,
+    # namespaces, RBAC, pods/exec) that cannot be scoped down. They run inside this
+    # virtual cluster instead: their API server is the vcluster's, so those rights
+    # stop at its boundary. On the host, everything lands in the kubero namespace.
+    - repoURL: https://charts.loft.sh
+      chart: vcluster
+      targetRevision: 0.37.7
+      helm:
+        releaseName: kubero
+        valuesObject:
+          controlPlane:
+            statefulSet:
+              resources:
+                limits:
+                  memory: 1536Mi
+              persistence:
+                volumeClaim:
+                  storageClass: longhorn
+            proxy:
+              # ArgoCD reaches the virtual API server through this Service name.
+              extraSANs:
+                - kubero.kubero.svc
+          sync:
+            toHost:
+              # Kubero's Ingresses are served by the host Traefik and get their
+              # certificates from the host cert-manager.
+              ingresses:
+                enabled: true
+            fromHost:
+              ingressClasses:
+                enabled: true
+          policies:
+            # Caps what Kubero apps can take from the host, RAM in particular.
+            resourceQuota:
+              enabled: true
+              quota:
+                requests.cpu: 4
+                requests.memory: 8Gi
+                limits.cpu: 8
+                limits.memory: 16Gi
+                requests.storage: 50Gi
+                requests.ephemeral-storage: 30Gi
+                limits.ephemeral-storage: 60Gi
+                services.nodeports: 0
+                services.loadbalancers: 0
+                count/pods: 40
+                count/persistentvolumeclaims: 20
+            limitRange:
+              enabled: true
+            # Workloads only talk to each other, the vcluster control plane and
+            # the public internet (private ranges excluded: no LAN, no host pods
+            # or services). Host pods cannot reach them, except Traefik.
+            networkPolicy:
+              enabled: true
+              workload:
+                ingress:
+                  - from:
+                      - namespaceSelector:
+                          matchLabels:
+                            kubernetes.io/metadata.name: traefik
+    - repoURL: https://github.com/hugz6/petra-homelab-apps.git
+      targetRevision: main
+      path: argocd/infra/kubero/resources
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kubero
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # baseline: no privileged pods, host namespaces or hostPath, so a Kubero
+    # workload cannot escape to its node. Kubero's Dockerfile builds (privileged
+    # buildah) are therefore unavailable; Runpacks and Nixpacks still work.
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/warn: restricted
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

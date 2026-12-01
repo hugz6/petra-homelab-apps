@@ -1,0 +1,90 @@
+# Registers the vcluster in ArgoCD, so that Kubero itself is deployed from git
+# (application-kubero.yaml). vcluster exports its admin client certificate in the
+# Secret vc-kubero; ESO reads it with a ServiceAccount limited to that one Secret
+# and rewrites it as an ArgoCD cluster Secret.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubero-vcluster-reader
+  namespace: argocd
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kubero-vcluster-reader
+  namespace: kubero
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [vc-kubero]
+    verbs: [get]
+  # ESO checks its access with a SelfSubjectRulesReview before using the store.
+  - apiGroups: [authorization.k8s.io]
+    resources: [selfsubjectrulesreviews]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kubero-vcluster-reader
+  namespace: kubero
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kubero-vcluster-reader
+subjects:
+  - kind: ServiceAccount
+    name: kubero-vcluster-reader
+    namespace: argocd
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: kubero-vcluster
+  namespace: argocd
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: kubero
+      server:
+        caProvider:
+          type: ConfigMap
+          name: kube-root-ca.crt
+          key: ca.crt
+      auth:
+        serviceAccount:
+          name: kubero-vcluster-reader
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cluster-kubero
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: kubero-vcluster
+  target:
+    name: cluster-kubero
+    template:
+      engineVersion: v2
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: cluster
+      data:
+        name: kubero
+        server: https://kubero.kubero.svc
+        config: |
+          {"tlsClientConfig": {
+            "caData": "{{ .ca | b64enc }}",
+            "certData": "{{ .cert | b64enc }}",
+            "keyData": "{{ .key | b64enc }}"
+          }}
+  data:
+    - secretKey: ca
+      remoteRef: {key: vc-kubero, property: certificate-authority}
+    - secretKey: cert
+      remoteRef: {key: vc-kubero, property: client-certificate}
+    - secretKey: key
+      remoteRef: {key: vc-kubero, property: client-key}

@@ -20,6 +20,7 @@ spec:
     - 'https://charts.external-secrets.io'
     - 'https://charts.goauthentik.io'
     - 'https://charts.jetstack.io'
+    - 'https://charts.loft.sh'
     - 'https://charts.longhorn.io'
     - 'https://git.deuxfleurs.fr/Deuxfleurs/garage.git'
     - 'https://helm.noste.dev/'
