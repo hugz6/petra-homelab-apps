@@ -48,7 +48,7 @@ spec:
               quota:
                 requests.cpu: 4
                 requests.memory: 8Gi
-                limits.cpu: 8
+                limits.cpu: 16
                 limits.memory: 16Gi
                 requests.storage: 50Gi
                 requests.ephemeral-storage: 30Gi
@@ -57,8 +57,19 @@ spec:
                 services.loadbalancers: 0
                 count/pods: 40
                 count/persistentvolumeclaims: 20
+                count/services: 40
             limitRange:
               enabled: true
+              # Defaults for containers without resources. The chart's (1 CPU and
+              # 8Gi ephemeral limit each) exhausted the quota with ~8 containers.
+              default:
+                cpu: 500m
+                memory: 512Mi
+                ephemeral-storage: 1Gi
+              defaultRequest:
+                cpu: 25m
+                memory: 64Mi
+                ephemeral-storage: 128Mi
             # Workloads only talk to each other, the vcluster control plane and
             # the public internet (private ranges excluded: no LAN, no host pods
             # or services). Host pods cannot reach them, except Traefik.
