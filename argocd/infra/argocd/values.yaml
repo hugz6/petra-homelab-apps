@@ -35,7 +35,10 @@ configs:
       clientID: argocd
       clientSecret: $argocd-secret:oidc.authentik.clientSecret
       requestedScopes: ["openid", "profile", "email", "groups"]
- 
+    # Helm charts inside kustomize: Epinio's chart needs post-render patches
+    # (paas/epinio/kustomization.yaml).
+    kustomize.buildOptions: --enable-helm
+
   rbac:
     policy.default: ""
     policy.csv: |
