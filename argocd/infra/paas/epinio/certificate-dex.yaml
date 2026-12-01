@@ -1,0 +1,13 @@
+# Public certificate of the Dex ingress, issued by the host cert-manager (vcluster
+# cert-manager integration). epinio-server also mounts it to trust Dex.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dex
+spec:
+  secretName: dex-tls
+  dnsNames:
+    - auth.cloud.beutra.fr
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-prod

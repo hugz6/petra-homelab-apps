@@ -1,0 +1,128 @@
+# Epinio, deployed INSIDE the paas vcluster (application-epinio.yaml).
+#
+# Rendered through kustomize (ArgoCD kustomize.buildOptions --enable-helm) rather
+# than as a plain Helm source, because the chart must be post-processed:
+# - it always creates an API user admin@epinio.io with the password "password";
+# - several Secrets are generated with lookup + randAlphaNum, and lookup is always
+#   empty under ArgoCD, so they would change on every render;
+# - the registry credentials are rendered from plain values.
+# Those objects are deleted below and provided by ESO from Proton Pass instead
+# (pushed from the host, see ../resources/secrets-epinio.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: epinio
+helmCharts:
+  - name: epinio
+    repo: https://epinio.github.io/helm-charts
+    version: 1.14.3
+    releaseName: epinio
+    namespace: epinio
+    includeCRDs: true
+    valuesInline:
+      global:
+        domain: cloud.beutra.fr
+        # The host's ClusterIssuer, imported by the vcluster cert-manager
+        # integration: certificates are issued by the host cert-manager.
+        customTlsIssuer: letsencrypt-prod
+        # GitLab's registry: Epinio's own registry is pulled by the kubelets through
+        # a NodePort, which the vcluster quota forbids.
+        registryURL: registry.beutra.fr
+        registryNamespace: paas/apps
+      ingress:
+        ingressClassName: traefik
+        hostnameOverride: cloud.beutra.fr
+      containerregistry:
+        enabled: false
+      # Only the Certificate resources are used (synced to the host cert-manager);
+      # nothing installs cert-manager inside the vcluster.
+      certManager:
+        install: false
+        enabled: true
+      dex:
+        # dex-config is pushed from the host (connectors, client secrets).
+        manageConfigSecret: false
+      api:
+        # No local API users: login goes through Dex and authentik.
+        users: []
+      server:
+        stagingWorkloads:
+          resources:
+            # The vcluster LimitRange would otherwise cap staging at 512Mi, below
+            # the 1Gi request.
+            limits:
+              memory: 3Gi
+      seaweedfs:
+        # One pod instead of master + volume + filer, on a PVC (the chart default
+        # is hostPath, refused by the namespace's PodSecurity).
+        allInOne:
+          enabled: true
+          data:
+            type: persistentVolumeClaim
+            size: 5Gi
+            storageClass: longhorn
+          s3:
+            enabled: true
+            enableAuth: true
+            existingConfigSecret: seaweedfs-creds
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+        master:
+          enabled: false
+        volume:
+          enabled: false
+        filer:
+          enabled: false
+      serviceCatalog:
+        enableDevServices: false
+resources:
+  - certificate-dex.yaml
+patches:
+  # API user admin@epinio.io / "password", hardcoded by the chart.
+  - target: {kind: Secret, name: "ruser-adminepinioio-.*"}
+    patch: &delete |
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: unused
+  # Generated with lookup + randAlphaNum, or from plain values: pushed from the host.
+  - target: {kind: Secret, name: "^(registry-creds|epinio-ui|epinio-s3-connection-details|seaweedfs-creds)$"}
+    patch: *delete
+  # Helm hooks with random values (sftp is not used; the test hook never runs).
+  - target: {kind: Secret, name: "^(seaweedfs-sftp-secret|dex-config-test-no-create)$"}
+    patch: *delete
+  # Epinio's private PKI: unused (no internal registry, no seaweedfs TLS) and it
+  # needs a cert-manager controller inside the vcluster.
+  - target: {kind: ClusterIssuer}
+    patch: |
+      $patch: delete
+      apiVersion: cert-manager.io/v1
+      kind: ClusterIssuer
+      metadata:
+        name: unused
+  - target: {kind: Certificate, name: epinio-ca}
+    patch: |
+      $patch: delete
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: unused
+  # Standalone S3 gateway of the non all-in-one layout (its filer is disabled); the
+  # all-in-one pod serves S3 itself.
+  - target: {kind: "(Deployment|Service)", name: seaweedfs-s3}
+    patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: unused
+  # Synced to the host, this annotation would make the host cert-manager issue
+  # dex-tls a second time next to certificate-dex.yaml.
+  - target: {kind: Ingress, name: dex}
+    patch: |
+      - op: remove
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer

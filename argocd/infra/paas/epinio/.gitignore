@@ -1,0 +1,2 @@
+# Helm chart cache of `kubectl kustomize --enable-helm` (local renders).
+charts/

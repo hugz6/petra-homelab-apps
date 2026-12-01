@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: kubero
+  name: epinio
   namespace: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
@@ -9,20 +9,21 @@ metadata:
     # The vcluster (wave 2) must be up and registered first.
     argocd.argoproj.io/sync-wave: "3"
 spec:
-  # The kubero project can only target the vcluster, never the host cluster.
-  project: kubero
+  # The paas project can only target the vcluster, never the host cluster.
+  project: paas
   source:
     repoURL: https://github.com/hugz6/petra-homelab-apps.git
     targetRevision: main
-    path: argocd/infra/kubero/vcluster
+    path: argocd/infra/paas/epinio
   destination:
-    name: kubero
-    namespace: kubero
+    name: paas
+    namespace: epinio
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
+      - CreateNamespace=true
       - ServerSideApply=true
     retry:
       limit: 10

@@ -1,25 +1,25 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: kubero-vcluster
+  name: paas-vcluster
   namespace: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
   annotations:
-    # After ESO (wave 0) and protonpass (wave 1): kubero-secrets comes from Proton Pass.
+    # After ESO (wave 0) and protonpass (wave 1): Epinio's secrets come from Proton Pass.
     argocd.argoproj.io/sync-wave: "2"
 spec:
   project: infrastructure
   sources:
-    # Kubero's operator and UI need near cluster-admin rights (cluster-wide secrets,
-    # namespaces, RBAC, pods/exec) that cannot be scoped down. They run inside this
-    # virtual cluster instead: their API server is the vcluster's, so those rights
-    # stop at its boundary. On the host, everything lands in the kubero namespace.
+    # The PaaS (Epinio) needs cluster-admin rights: it creates namespaces, CRDs,
+    # ClusterRoles and reads every Secret. It runs inside this virtual cluster
+    # instead: its API server is the vcluster's, so those rights stop at its
+    # boundary. On the host, everything lands in the paas namespace.
     - repoURL: https://charts.loft.sh
       chart: vcluster
       targetRevision: 0.37.7
       helm:
-        releaseName: kubero
+        releaseName: paas
         valuesObject:
           controlPlane:
             statefulSet:
@@ -30,20 +30,25 @@ spec:
                 volumeClaim:
                   storageClass: longhorn
             proxy:
-              # ArgoCD reaches the virtual API server through this Service name.
+              # ArgoCD and ESO reach the virtual API server through this Service name.
               extraSANs:
-                - kubero.kubero.svc
+                - paas.paas.svc
           sync:
             toHost:
-              # Kubero's Ingresses are served by the host Traefik and get their
-              # certificates from the host cert-manager.
+              # Ingresses are served by the host Traefik.
               ingresses:
                 enabled: true
             fromHost:
               ingressClasses:
                 enabled: true
+          integrations:
+            # Certificates created inside the vcluster are issued by the host
+            # cert-manager, and its ClusterIssuers (letsencrypt-prod) are visible
+            # inside: no cert-manager runs in the vcluster.
+            certManager:
+              enabled: true
           policies:
-            # Caps what Kubero apps can take from the host, RAM in particular.
+            # Caps what the PaaS apps can take from the host, RAM in particular.
             resourceQuota:
               enabled: true
               quota:
@@ -73,17 +78,17 @@ spec:
                             kubernetes.io/metadata.name: traefik
     - repoURL: https://github.com/hugz6/petra-homelab-apps.git
       targetRevision: main
-      path: argocd/infra/kubero/resources
+      path: argocd/infra/paas/resources
   destination:
     server: https://kubernetes.default.svc
-    namespace: kubero
+    namespace: paas
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
-    # baseline: no privileged pods, host namespaces or hostPath, so a Kubero
-    # workload cannot escape to its node. Kubero's Dockerfile builds (privileged
-    # buildah) are therefore unavailable; Runpacks and Nixpacks still work.
+    # baseline: no privileged pods, host namespaces or hostPath, so a PaaS
+    # workload cannot escape to its node. Epinio builds without privileges
+    # (Paketo buildpacks as uid 1001, kaniko for Dockerfiles).
     managedNamespaceMetadata:
       labels:
         pod-security.kubernetes.io/enforce: baseline
