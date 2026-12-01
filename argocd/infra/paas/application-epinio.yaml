@@ -15,6 +15,13 @@ spec:
     repoURL: https://github.com/hugz6/petra-homelab-apps.git
     targetRevision: main
     path: argocd/infra/paas/epinio
+    kustomize:
+      # The chart skips its helm-controller when helm.cattle.io/v1 exists (k3s),
+      # but installs that CRD itself: with the cluster's API versions, the second
+      # render drops helm-controller and ArgoCD prunes it. Its only Capabilities
+      # check, so a fixed list without that group keeps helm-controller.
+      apiVersions:
+        - v1/Pod
   destination:
     name: paas
     namespace: epinio
