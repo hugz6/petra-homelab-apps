@@ -15,5 +15,5 @@ spec:
         ingress:
           class: traefik
           # Traefik routes to ClusterIP Services; the NodePort default is refused by
-          # namespaces that forbid NodePorts (kubero's vcluster quota).
+          # namespaces that forbid NodePorts (the paas vcluster quota).
           serviceType: ClusterIP
