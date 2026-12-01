@@ -21,8 +21,8 @@ helmCharts:
     valuesInline:
       global:
         domain: cloud.beutra.fr
-        # The host's ClusterIssuer, imported by the vcluster cert-manager
-        # integration: certificates are issued by the host cert-manager.
+        # The vcluster's own Let's Encrypt issuer (../cert-manager), with a ClusterIP
+        # HTTP-01 solver: Epinio's built-in one uses a NodePort, refused by the quota.
         customTlsIssuer: letsencrypt-prod
         # GitLab's registry: Epinio's own registry is pulled by the kubelets through
         # a NodePort, which the vcluster quota forbids.
@@ -33,8 +33,7 @@ helmCharts:
         hostnameOverride: cloud.beutra.fr
       containerregistry:
         enabled: false
-      # Only the Certificate resources are used (synced to the host cert-manager);
-      # nothing installs cert-manager inside the vcluster.
+      # cert-manager runs in the vcluster (paas-cert-manager app), not as a subchart.
       certManager:
         install: false
         enabled: true
@@ -95,8 +94,8 @@ patches:
   # Helm hooks with random values (sftp is not used; the test hook never runs).
   - target: {kind: Secret, name: "^(seaweedfs-sftp-secret|dex-config-test-no-create)$"}
     patch: *delete
-  # Epinio's private PKI: unused (no internal registry, no seaweedfs TLS) and it
-  # needs a cert-manager controller inside the vcluster.
+  # Epinio's private PKI and issuers: unused (no internal registry, no seaweedfs
+  # TLS); letsencrypt-prod comes from ../cert-manager instead.
   - target: {kind: ClusterIssuer}
     patch: |
       $patch: delete

@@ -6,8 +6,8 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
   annotations:
-    # The vcluster (wave 2) must be up and registered first.
-    argocd.argoproj.io/sync-wave: "3"
+    # After the vcluster (wave 2) and its cert-manager (wave 3).
+    argocd.argoproj.io/sync-wave: "4"
 spec:
   # The paas project can only target the vcluster, never the host cluster.
   project: paas

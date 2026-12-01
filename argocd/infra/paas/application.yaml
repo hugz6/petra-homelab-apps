@@ -41,12 +41,6 @@ spec:
             fromHost:
               ingressClasses:
                 enabled: true
-          integrations:
-            # Certificates created inside the vcluster are issued by the host
-            # cert-manager, and its ClusterIssuers (letsencrypt-prod) are visible
-            # inside: no cert-manager runs in the vcluster.
-            certManager:
-              enabled: true
           policies:
             # Caps what the PaaS apps can take from the host, RAM in particular.
             resourceQuota:

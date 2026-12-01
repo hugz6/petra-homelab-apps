@@ -11,6 +11,8 @@ spec:
   description: The PaaS (Epinio), confined to its vcluster
   sourceRepos:
     - 'https://github.com/hugz6/petra-homelab-apps.git'
+    # cert-manager inside the vcluster (paas-cert-manager).
+    - 'https://charts.jetstack.io'
   # Only the vcluster: inside it everything is allowed (CRDs, ClusterRoles), but a
   # change in this project can never touch the host cluster.
   destinations:

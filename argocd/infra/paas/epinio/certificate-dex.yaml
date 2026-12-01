@@ -1,5 +1,5 @@
-# Public certificate of the Dex ingress, issued by the host cert-manager (vcluster
-# cert-manager integration). epinio-server also mounts it to trust Dex.
+# Public certificate of the Dex ingress (letsencrypt-prod of the vcluster),
+# replacing the chart's Ingress annotation. epinio-server also mounts it to trust Dex.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

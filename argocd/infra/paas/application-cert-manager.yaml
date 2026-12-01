@@ -1,0 +1,54 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: paas-cert-manager
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # After the vcluster (wave 2), before Epinio (wave 4), which creates Certificates.
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  # cert-manager INSIDE the paas vcluster: vcluster's own cert-manager integration
+  # (handing Certificates to the host cert-manager) is a Pro feature.
+  project: paas
+  sources:
+    - chart: cert-manager
+      repoURL: https://charts.jetstack.io
+      targetRevision: v1.19.2
+      helm:
+        valuesObject:
+          crds:
+            enabled: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+          webhook:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+          cainjector:
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+    - repoURL: https://github.com/hugz6/petra-homelab-apps.git
+      targetRevision: main
+      path: argocd/infra/paas/cert-manager
+  destination:
+    name: paas
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

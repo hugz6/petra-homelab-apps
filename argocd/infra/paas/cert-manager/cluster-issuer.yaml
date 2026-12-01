@@ -1,0 +1,23 @@
+# Let's Encrypt issuer of the vcluster, used by Epinio (customTlsIssuer) for its
+# own hosts and its apps. The HTTP-01 solver Ingress is synced to the host and
+# served by its Traefik.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+  annotations:
+    # The CRD comes from the cert-manager chart in the same sync.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  acme:
+    email: petra-hl@pm.me
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod
+    solvers:
+      - http01:
+          ingress:
+            class: traefik
+            # The vcluster quota forbids NodePort Services (the default).
+            serviceType: ClusterIP
