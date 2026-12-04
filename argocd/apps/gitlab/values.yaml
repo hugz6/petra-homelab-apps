@@ -152,12 +152,15 @@ gitlab:
     metrics:
       podMonitor:
         enabled: true
+    # Sidekiq's memory killer restarts it gracefully above maxRss (2,000,000 KB,
+    # after up to 15 min of grace). With a 2Gi limit the kernel OOM-killed it
+    # first (~140 times a day): the limit leaves room above maxRss.
     resources:
       requests:
         cpu: 200m
-        memory: 1Gi
-      limits:
         memory: 2Gi
+      limits:
+        memory: 3Gi
   gitaly:
     persistence:
       size: 50Gi
