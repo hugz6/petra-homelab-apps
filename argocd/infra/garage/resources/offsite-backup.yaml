@@ -110,6 +110,12 @@ spec:
                 # is handled by history/ here, so delete for real.
                 - name: RCLONE_CONFIG_B2_HARD_DELETE
                   value: "true"
+                # Large files are buffered in 96M chunks, upload_concurrency per
+                # transfer: the defaults (4 x 4) need ~1.5G. 2 x 2 stays ~400M.
+                - name: RCLONE_TRANSFERS
+                  value: "2"
+                - name: RCLONE_CONFIG_B2_UPLOAD_CONCURRENCY
+                  value: "2"
                 - name: RCLONE_CONFIG_OFFSITE_TYPE
                   value: crypt
                 # Bucket created by hand in the Backblaze console (eu-central-003).
@@ -128,7 +134,7 @@ spec:
                   cpu: 50m
                   memory: 64Mi
                 limits:
-                  memory: 512Mi
+                  memory: 1Gi
               volumeMounts:
                 - name: scripts
                   mountPath: /scripts
