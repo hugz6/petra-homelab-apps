@@ -123,9 +123,11 @@ gitlab:
     config:
       proxyProtocol: true
 
+  # webservice, sidekiq and registry run 2 pods minimum: the chart's soft
+  # anti-affinity spreads them over two nodes, so losing one is transparent.
   webservice:
-    minReplicas: 1
-    maxReplicas: 2
+    minReplicas: 2
+    maxReplicas: 3
     # One certificate per host: sharing a single TLS secret across Ingresses
     # makes cert-manager fight over it.
     ingress:
@@ -141,8 +143,8 @@ gitlab:
       limits:
         memory: 4Gi
   sidekiq:
-    minReplicas: 1
-    maxReplicas: 2
+    minReplicas: 2
+    maxReplicas: 3
     # Idle sidekiq (cron jobs, polling) uses ~430m (p95 ~800m): the chart's 350m
     # target kept the HPA at max replicas (KubeHpaMaxedOut). One sidekiq process
     # saturates near 1 CPU, so only scale out then.
@@ -208,8 +210,8 @@ gitlab:
 
 registry:
   hpa:
-    minReplicas: 1
-    maxReplicas: 2
+    minReplicas: 2
+    maxReplicas: 3
   ingress:
     tls:
       secretName: gitlab-registry-tls
