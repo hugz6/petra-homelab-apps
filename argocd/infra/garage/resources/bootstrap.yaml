@@ -46,14 +46,15 @@ data:
       }
     }
 
-    ensure_bucket() { # ALIAS KEY_ID: read/write for that key only
+    ensure_bucket() { # ALIAS KEY_ID [ro]: read/write (or read-only) for that key only
+      write=true; [ "${3:-}" = ro ] && write=false
       id=$(call GET "GetBucketInfo?globalAlias=$1" 2>/dev/null | jq -r .id) || id=""
       if [ -z "$id" ]; then
         id=$(call POST CreateBucket "{\"globalAlias\": \"$1\"}" | jq -r .id)
         echo "bucket $1 created"
       fi
       call POST AllowBucketKey "{\"bucketId\": \"$id\", \"accessKeyId\": \"$2\",
-        \"permissions\": {\"read\": true, \"write\": true, \"owner\": false}}" >/dev/null
+        \"permissions\": {\"read\": true, \"write\": $write, \"owner\": false}}" >/dev/null
     }
 
     ensure_key "$GITLAB_KEY_ID" "$GITLAB_SECRET" gitlab
@@ -68,6 +69,12 @@ data:
     # CNPG barman-cloud backups (base backups + WAL archive) of authentik-pg.
     ensure_key "$AUTHENTIK_PG_KEY_ID" "$AUTHENTIK_PG_SECRET" authentik-pg
     ensure_bucket authentik-pg-backups "$AUTHENTIK_PG_KEY_ID"
+
+    # Encrypted off-site copy (offsite-backup.yaml): read-only on the backup
+    # buckets, so a leaked key cannot alter what it ships.
+    ensure_key "$OFFSITE_KEY_ID" "$OFFSITE_SECRET" offsite-backup
+    ensure_bucket gitlab-backups "$OFFSITE_KEY_ID" ro
+    ensure_bucket authentik-pg-backups "$OFFSITE_KEY_ID" ro
 
     echo "done"
 ---

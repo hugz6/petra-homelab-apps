@@ -1,0 +1,142 @@
+# Off-site copy of the backup buckets to Backblaze B2, encrypted client-side by
+# rclone crypt (contents and names): B2 only ever sees ciphertext. Restoring needs
+# the crypt password + salt from the Proton Pass item k8s/garage-offsite.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: garage-offsite
+  namespace: garage
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: protonpass
+  target:
+    name: garage-offsite
+  data:
+    # Read-only Garage key, imported by the bootstrap job.
+    - secretKey: RCLONE_CONFIG_GARAGE_ACCESS_KEY_ID
+      remoteRef: {key: k8s/garage-offsite, property: garage-access-key-id}
+    - secretKey: RCLONE_CONFIG_GARAGE_SECRET_ACCESS_KEY
+      remoteRef: {key: k8s/garage-offsite, property: garage-secret-access-key}
+    # B2 application key restricted to the target bucket, Read and Write: sync
+    # lists the destination and --backup-dir copies server-side.
+    - secretKey: RCLONE_CONFIG_B2_ACCOUNT
+      remoteRef: {key: k8s/backblaze, property: keyID}
+    - secretKey: RCLONE_CONFIG_B2_KEY
+      remoteRef: {key: k8s/backblaze, property: applicationKey}
+    # Plain passphrases: the script obscures them, rclone's config expects that.
+    - secretKey: CRYPT_PASSWORD
+      remoteRef: {key: k8s/garage-offsite, property: crypt-password}
+    - secretKey: CRYPT_SALT
+      remoteRef: {key: k8s/garage-offsite, property: crypt-salt}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garage-offsite
+  namespace: garage
+data:
+  offsite.sh: |
+    set -eu
+    export RCLONE_CONFIG_OFFSITE_PASSWORD="$(rclone obscure "$CRYPT_PASSWORD")"
+    export RCLONE_CONFIG_OFFSITE_PASSWORD2="$(rclone obscure "$CRYPT_SALT")"
+
+    # current/ mirrors Garage. What a sync would delete or overwrite (pruned
+    # backups, or a wiped Garage) is moved to history/<day>/ instead, and only
+    # purged after RETENTION_DAYS.
+    today=$(date -u +%Y%m%d)
+    for b in $BUCKETS; do
+      echo "sync $b"
+      rclone sync "garage:$b" "offsite:current/$b" --backup-dir "offsite:history/$today/$b"
+    done
+
+    cutoff=$(date -u -d "@$(( $(date +%s) - RETENTION_DAYS * 86400 ))" +%Y%m%d)
+    for d in $(rclone lsf --dirs-only offsite:history); do
+      d=${d%/}
+      if [ "$d" -lt "$cutoff" ]; then
+        echo "purge history/$d"
+        rclone purge "offsite:history/$d"
+      fi
+    done
+    echo "done"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: garage-offsite
+  namespace: garage
+spec:
+  # After the GitLab backup (02:30) and the authentik-pg base backup (03:00).
+  schedule: "0 4 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: rclone
+              image: rclone/rclone:1.75.2
+              command: [sh, /scripts/offsite.sh]
+              env:
+                - name: BUCKETS
+                  value: gitlab-backups authentik-pg-backups
+                - name: RETENTION_DAYS
+                  value: "30"
+                # rclone writes its cache under $HOME.
+                - name: HOME
+                  value: /tmp
+                - name: RCLONE_CONFIG_GARAGE_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_GARAGE_PROVIDER
+                  value: Other
+                - name: RCLONE_CONFIG_GARAGE_ENDPOINT
+                  value: http://garage.garage.svc.cluster.local:3900
+                - name: RCLONE_CONFIG_GARAGE_REGION
+                  value: garage
+                - name: RCLONE_CONFIG_GARAGE_FORCE_PATH_STYLE
+                  value: "true"
+                - name: RCLONE_CONFIG_B2_TYPE
+                  value: b2
+                # B2 only hides deleted files by default (still billed); retention
+                # is handled by history/ here, so delete for real.
+                - name: RCLONE_CONFIG_B2_HARD_DELETE
+                  value: "true"
+                - name: RCLONE_CONFIG_OFFSITE_TYPE
+                  value: crypt
+                # Bucket created by hand in the Backblaze console (eu-central-003).
+                - name: RCLONE_CONFIG_OFFSITE_REMOTE
+                  value: b2:phl-backup
+              envFrom:
+                - secretRef:
+                    name: garage-offsite
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: scripts
+              configMap:
+                name: garage-offsite
+            - name: tmp
+              emptyDir: {}
