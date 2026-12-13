@@ -36,9 +36,11 @@ available. After changing blueprints, restart `deploy/authentik-worker` and
   disabled. Clone over HTTPS.
 - **No outgoing email**: SMTP is not configured (`global.smtp`), so password
   resets and notifications do not leave the cluster.
-- **Backups stay on the cluster**: the official backup runs every night at 02:30
+- **Backups**: the official backup runs every night at 02:30
   (`gitlab-toolbox-backup` CronJob, last 7 kept) into the `gitlab-backups` bucket on
-  Garage, repositories streamed by Gitaly (server-side). Until Garage has an
-  off-site copy, they live on the same machines as the data. Manual run:
+  Garage, repositories streamed by Gitaly (server-side); `garage-offsite` copies it
+  to Backblaze B2 at 04:00. The backup leaves out the rails secrets, which live in
+  Proton Pass `gitlab-rails-secret` (`secrets/externalsecret-rails.yaml`): a restore
+  needs both. Manual run:
   `kubectl -n gitlab create job --from=cronjob/gitlab-toolbox-backup backup-manual`.
 - KAS (agent server), Pages and Zoekt are disabled.
